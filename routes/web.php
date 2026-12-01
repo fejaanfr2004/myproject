@@ -116,6 +116,20 @@ Route::middleware('auth')->group(function () {
         ->name('customer.orders.show');
 });
 
+// CUSTOMER PROFILE
+Route::middleware('auth')->group(function () {
+
+    Route::get('/my-profile', [\App\Http\Controllers\CustomerProfileController::class, 'index'])
+        ->name('profile.index');
+
+    Route::put('/my-profile', [\App\Http\Controllers\CustomerProfileController::class, 'update'])
+        ->name('profile.update');
+
+    Route::put('/my-profile/password', [\App\Http\Controllers\CustomerProfileController::class, 'updatePassword'])
+        ->name('profile.password');
+
+});
+
 // ========================================
 // LOGOUT
 // ========================================
