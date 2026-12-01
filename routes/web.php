@@ -107,6 +107,15 @@ Route::middleware('auth')->group(function () {
 
 });
 
+// CUSTOMER MY ORDERS
+Route::middleware('auth')->group(function () {
+    Route::get('/my-orders', [\App\Http\Controllers\CustomerOrderController::class, 'index'])
+        ->name('customer.orders.index');
+
+    Route::get('/my-orders/{id}', [\App\Http\Controllers\CustomerOrderController::class, 'show'])
+        ->name('customer.orders.show');
+});
+
 // ========================================
 // LOGOUT
 // ========================================

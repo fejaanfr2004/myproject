@@ -1,0 +1,353 @@
+
+@extends('layouts.app')
+
+@section('title', 'Order Details | Luxury Fashion Hub')
+
+@push('styles')
+<style>
+    .order-details-container {
+        max-width: 1100px;
+        margin: 45px auto;
+        padding: 20px;
+    }
+
+    .page-heading {
+        margin-bottom: 25px;
+    }
+
+    .page-heading h1 {
+        color: #171717;
+        font-size: 30px;
+    }
+
+    .back-link {
+        display: inline-block;
+        color: #9b793e;
+        text-decoration: none;
+        margin-bottom: 20px;
+        font-weight: bold;
+    }
+
+    .details-card {
+        background: #fff;
+        border: 1px solid #e5e5e5;
+        border-radius: 6px;
+        padding: 25px;
+        margin-bottom: 22px;
+    }
+
+    .details-card h2 {
+        color: #171717;
+        font-size: 19px;
+        margin-bottom: 20px;
+        border-bottom: 1px solid #eee;
+        padding-bottom: 12px;
+    }
+
+    .order-summary-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+    }
+
+    .detail-label {
+        color: #888;
+        font-size: 12px;
+        margin-bottom: 5px;
+    }
+
+    .detail-value {
+        color: #171717;
+        font-weight: bold;
+        overflow-wrap: anywhere;
+    }
+
+    .order-status {
+        display: inline-block;
+        padding: 7px 13px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: bold;
+        text-transform: uppercase;
+        background: #f2f2f2;
+    }
+
+    .status-pending {
+        background: #fff3cd;
+        color: #856404;
+    }
+
+    .status-processing {
+        background: #cce5ff;
+        color: #004085;
+    }
+
+    .status-shipped {
+        background: #e2d9f3;
+        color: #563d7c;
+    }
+
+    .status-delivered {
+        background: #d4edda;
+        color: #155724;
+    }
+
+    .status-cancelled {
+        background: #f8d7da;
+        color: #721c24;
+    }
+
+    .product-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 20px;
+        padding: 16px 0;
+        border-bottom: 1px solid #eee;
+    }
+
+    .product-row:last-child {
+        border-bottom: none;
+    }
+
+    .product-info {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        min-width: 0;
+    }
+
+    .product-image {
+        width: 75px;
+        height: 85px;
+        object-fit: cover;
+        background: #f5f5f5;
+        border: 1px solid #eee;
+    }
+
+    .product-name {
+        color: #171717;
+        font-weight: bold;
+    }
+
+    .product-meta {
+        color: #888;
+        font-size: 13px;
+        margin-top: 7px;
+    }
+
+    .product-price {
+        color: #171717;
+        font-weight: bold;
+        white-space: nowrap;
+    }
+
+    .price-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 15px;
+        margin-bottom: 13px;
+        color: #666;
+    }
+
+    .price-row.total {
+        border-top: 1px solid #ddd;
+        padding-top: 15px;
+        margin-top: 15px;
+        color: #171717;
+        font-size: 19px;
+        font-weight: bold;
+    }
+
+    .price-row.total span:last-child {
+        color: #b08b4a;
+    }
+
+    .address-text {
+        color: #555;
+        line-height: 1.8;
+    }
+
+    @media(max-width: 600px) {
+        .order-details-container {
+            padding: 15px;
+        }
+
+        .details-card {
+            padding: 17px;
+        }
+
+        .order-summary-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .product-row {
+            align-items: flex-start;
+        }
+
+        .product-image {
+            width: 60px;
+            height: 70px;
+        }
+    }
+</style>
+@endpush
+
+@section('content')
+
+<div class="order-details-container">
+
+    <a href="{{ route('customer.orders.index') }}" class="back-link">
+        ← BACK TO MY ORDERS
+    </a>
+
+    <div class="page-heading">
+        <h1>Order Details</h1>
+        <p style="color:#777;">
+            Order #{{ $order->order_number }}
+        </p>
+    </div>
+
+    {{-- ORDER SUMMARY --}}
+    <div class="details-card">
+
+        <h2>Order Information</h2>
+
+        <div class="order-summary-grid">
+
+            <div>
+                <div class="detail-label">Order Number</div>
+                <div class="detail-value">{{ $order->order_number }}</div>
+            </div>
+
+            <div>
+                <div class="detail-label">Order Date</div>
+                <div class="detail-value">
+                    {{ $order->created_at->format('d M Y, h:i A') }}
+                </div>
+            </div>
+
+            <div>
+                <div class="detail-label">Order Status</div>
+                <div>
+                    <span class="order-status status-{{ strtolower($order->status) }}">
+                        {{ ucfirst($order->status) }}
+                    </span>
+                </div>
+            </div>
+
+            <div>
+                <div class="detail-label">Payment Method</div>
+                <div class="detail-value">
+                    {{ strtoupper(str_replace('_', ' ', $order->payment_method)) }}
+                </div>
+            </div>
+
+            <div>
+                <div class="detail-label">Payment Status</div>
+                <div class="detail-value">
+                    {{ ucfirst($order->payment_status) }}
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    {{-- PRODUCTS --}}
+    <div class="details-card">
+
+        <h2>Products Ordered</h2>
+
+        @forelse($order->items as $item)
+
+            <div class="product-row">
+
+                <div class="product-info">
+
+                    @if($item->product_image)
+                        <img
+                            src="{{ asset('storage/' . $item->product_image) }}"
+                            alt="{{ $item->product_name }}"
+                            class="product-image"
+                        >
+                    @else
+                        <div class="product-image"></div>
+                    @endif
+
+                    <div>
+                        <div class="product-name">
+                            {{ $item->product_name }}
+                        </div>
+
+                        <div class="product-meta">
+                            Quantity: {{ $item->quantity }}
+                        </div>
+
+                        <div class="product-meta">
+                            Unit Price: ₹{{ number_format((float) $item->unit_price, 2) }}
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="product-price">
+                    ₹{{ number_format((float) $item->line_total, 2) }}
+                </div>
+
+            </div>
+
+        @empty
+
+            <p style="color:#777;">No products found for this order.</p>
+
+        @endforelse
+
+    </div>
+
+    {{-- PRICE SUMMARY --}}
+    <div class="details-card">
+
+        <h2>Price Summary</h2>
+
+        <div class="price-row">
+            <span>Subtotal</span>
+            <span>₹{{ number_format((float) $order->subtotal, 2) }}</span>
+        </div>
+
+        <div class="price-row">
+            <span>Shipping Charges</span>
+            <span>₹{{ number_format((float) $order->shipping_cost, 2) }}</span>
+        </div>
+
+        <div class="price-row total">
+            <span>Grand Total</span>
+            <span>₹{{ number_format((float) $order->total, 2) }}</span>
+        </div>
+
+    </div>
+
+    {{-- SHIPPING ADDRESS --}}
+    <div class="details-card">
+
+        <h2>Delivery Information</h2>
+
+        <div class="address-text">
+
+            <strong>{{ $order->customer_name }}</strong><br>
+
+            {{ $order->customer_phone }}<br>
+
+            {{ $order->customer_email }}<br>
+
+            {{ $order->shipping_address }}<br>
+
+            {{ $order->city }}, {{ $order->state }} - {{ $order->postal_code }}
+
+        </div>
+
+    </div>
+
+</div>
+
+@endsection
