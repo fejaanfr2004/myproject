@@ -116,6 +116,40 @@ Route::middleware('auth')->group(function () {
         ->name('customer.orders.show');
 });
 
+// CUSTOMER PROFILE
+Route::middleware('auth')->group(function () {
+
+    Route::get('/my-profile', [\App\Http\Controllers\CustomerProfileController::class, 'index'])
+        ->name('profile.index');
+
+    Route::put('/my-profile', [\App\Http\Controllers\CustomerProfileController::class, 'update'])
+        ->name('profile.update');
+
+    Route::put('/my-profile/password', [\App\Http\Controllers\CustomerProfileController::class, 'updatePassword'])
+        ->name('profile.password');
+
+});
+
+// CUSTOMER ADDRESS BOOK
+Route::middleware('auth')->group(function () {
+
+    Route::get('/my-addresses', [\App\Http\Controllers\CustomerAddressController::class, 'index'])
+        ->name('addresses.index');
+
+    Route::post('/my-addresses', [\App\Http\Controllers\CustomerAddressController::class, 'store'])
+        ->name('addresses.store');
+
+    Route::put('/my-addresses/{id}', [\App\Http\Controllers\CustomerAddressController::class, 'update'])
+        ->name('addresses.update');
+
+    Route::delete('/my-addresses/{id}', [\App\Http\Controllers\CustomerAddressController::class, 'destroy'])
+        ->name('addresses.destroy');
+
+    Route::post('/my-addresses/{id}/default', [\App\Http\Controllers\CustomerAddressController::class, 'makeDefault'])
+        ->name('addresses.default');
+
+});
+
 // ========================================
 // LOGOUT
 // ========================================

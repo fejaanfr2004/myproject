@@ -162,6 +162,12 @@
      @auth
     <a href="{{ route('customer.orders.index') }}">MY ORDERS</a>
 @endauth
+@auth
+    <a href="{{ route('profile.index') }}">MY PROFILE</a>
+@endauth
+@auth
+    <a href="{{ route('addresses.index') }}">MY ADDRESSES</a>
+@endauth
         <a href="{{ route('cart.index') }}">
             CART ({{ $cartCount ?? array_sum(array_column(session('cart', []), 'quantity')) }})
         </a>
