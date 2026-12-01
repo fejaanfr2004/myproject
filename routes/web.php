@@ -130,6 +130,26 @@ Route::middleware('auth')->group(function () {
 
 });
 
+// CUSTOMER ADDRESS BOOK
+Route::middleware('auth')->group(function () {
+
+    Route::get('/my-addresses', [\App\Http\Controllers\CustomerAddressController::class, 'index'])
+        ->name('addresses.index');
+
+    Route::post('/my-addresses', [\App\Http\Controllers\CustomerAddressController::class, 'store'])
+        ->name('addresses.store');
+
+    Route::put('/my-addresses/{id}', [\App\Http\Controllers\CustomerAddressController::class, 'update'])
+        ->name('addresses.update');
+
+    Route::delete('/my-addresses/{id}', [\App\Http\Controllers\CustomerAddressController::class, 'destroy'])
+        ->name('addresses.destroy');
+
+    Route::post('/my-addresses/{id}/default', [\App\Http\Controllers\CustomerAddressController::class, 'makeDefault'])
+        ->name('addresses.default');
+
+});
+
 // ========================================
 // LOGOUT
 // ========================================
