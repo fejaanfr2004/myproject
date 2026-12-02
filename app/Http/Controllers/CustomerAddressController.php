@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Address;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -36,7 +35,6 @@ class CustomerAddressController extends Controller
         $user = auth()->user();
 
         DB::transaction(function () use ($user, $validated, $request) {
-
             $makeDefault = $request->boolean('is_default')
                 || !$user->addresses()->exists();
 
@@ -50,8 +48,7 @@ class CustomerAddressController extends Controller
             ]);
         });
 
-        return redirect()
-            ->route('addresses.index')
+        return $this->addressRedirect($request)
             ->with('success', 'Address added successfully.');
     }
 
@@ -73,7 +70,6 @@ class CustomerAddressController extends Controller
         ]);
 
         DB::transaction(function () use ($user, $address, $validated, $request) {
-
             if ($request->boolean('is_default')) {
                 $user->addresses()->update(['is_default' => false]);
                 $address->is_default = true;
@@ -83,27 +79,22 @@ class CustomerAddressController extends Controller
             $address->save();
         });
 
-        return redirect()
-            ->route('addresses.index')
+        return $this->addressRedirect($request)
             ->with('success', 'Address updated successfully.');
     }
 
     // Delete an address
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
-        $address = auth()->user()
-            ->addresses()
-            ->findOrFail($id);
+        $user = auth()->user();
+
+        $address = $user->addresses()->findOrFail($id);
 
         $wasDefault = $address->is_default;
 
-        DB::transaction(function () use ($address, $wasDefault) {
-
-            $user = auth()->user();
-
+        DB::transaction(function () use ($user, $address, $wasDefault) {
             $address->delete();
 
-            // Make another saved address default if needed
             if ($wasDefault) {
                 $nextAddress = $user->addresses()
                     ->oldest()
@@ -115,27 +106,34 @@ class CustomerAddressController extends Controller
             }
         });
 
-        return redirect()
-            ->route('addresses.index')
+        return $this->addressRedirect($request)
             ->with('success', 'Address deleted successfully.');
     }
 
     // Set an address as default
-    public function makeDefault($id)
+    public function makeDefault(Request $request, $id)
     {
         $user = auth()->user();
 
         $address = $user->addresses()->findOrFail($id);
 
         DB::transaction(function () use ($user, $address) {
-
             $user->addresses()->update(['is_default' => false]);
 
             $address->update(['is_default' => true]);
         });
 
-        return redirect()
-            ->route('addresses.index')
+        return $this->addressRedirect($request)
             ->with('success', 'Default address updated successfully.');
+    }
+
+    // Choose the correct page after an address action
+    private function addressRedirect(Request $request)
+    {
+        if ($request->input('return_to') === 'account') {
+            return redirect()->route('profile.index');
+        }
+
+        return redirect()->route('addresses.index');
     }
 }
