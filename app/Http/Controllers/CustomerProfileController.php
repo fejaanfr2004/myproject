@@ -2,18 +2,45 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Hash;
 
 class CustomerProfileController extends Controller
 {
-    // Display customer profile
+    // Display customer account dashboard
     public function index()
     {
         $user = auth()->user();
 
-        return view('profile.index', compact('user'));
+        $orders = Order::where('user_id', $user->id)
+            ->with('items')
+            ->latest()
+            ->take(5)
+            ->get();
+
+        $ordersCount = Order::where('user_id', $user->id)->count();
+
+        $addresses = $user->addresses()
+            ->latest()
+            ->get();
+
+        $unreadNotificationsCount = $user->unreadNotifications()->count();
+
+        $notifications = $user->notifications()
+            ->latest()
+            ->take(5)
+            ->get();
+
+        return view('profile.index', compact(
+            'user',
+            'orders',
+            'ordersCount',
+            'addresses',
+            'unreadNotificationsCount',
+            'notifications'
+        ));
     }
 
     // Update customer profile
