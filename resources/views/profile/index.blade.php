@@ -595,8 +595,9 @@
     <div class="account-card">
         <h3>Add New Address</h3>
 
-        <form action="{{ route('addresses.store') }}" method="POST">
-            @csrf
+       <form action="{{ route('addresses.store') }}" method="POST">
+    @csrf
+    <input type="hidden" name="return_to" value="account">
 
             <div class="account-grid">
 
@@ -679,24 +680,94 @@
             <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;">
 
                 @if(!$address->is_default)
-                    <form action="{{ route('addresses.default', $address->id) }}"
-                          method="POST">
-                        @csrf
+                 <form action="{{ route('addresses.default', $address->id) }}" method="POST">
+    @csrf
+    <input type="hidden" name="return_to" value="account">
                         <button type="submit" class="account-btn">
                             SET AS DEFAULT
                         </button>
                     </form>
                 @endif
 
-                <a href="{{ route('addresses.index') }}"
-                   class="account-btn">
-                    EDIT ADDRESS
-                </a>
+               <details style="margin-top:15px;">
+    <summary class="account-btn" style="display:inline-block;cursor:pointer;">
+        EDIT ADDRESS
+    </summary>
+
+    <form action="{{ route('addresses.update', $address->id) }}"
+          method="POST"
+          style="margin-top:20px;">
+
+        @csrf
+        @method('PUT')
+        <input type="hidden" name="return_to" value="account">
+
+        <div class="account-grid">
+
+            <div class="account-field">
+                <label>Address Type</label>
+                <select name="label" required>
+                    <option value="Home" {{ $address->label == 'Home' ? 'selected' : '' }}>Home</option>
+                    <option value="Office" {{ $address->label == 'Office' ? 'selected' : '' }}>Office</option>
+                    <option value="Other" {{ $address->label == 'Other' ? 'selected' : '' }}>Other</option>
+                </select>
+            </div>
+
+            <div class="account-field">
+                <label>Recipient Name</label>
+                <input type="text" name="recipient_name"
+                       value="{{ $address->recipient_name }}" required>
+            </div>
+
+            <div class="account-field">
+                <label>Phone Number</label>
+                <input type="text" name="phone"
+                       value="{{ $address->phone }}" required>
+            </div>
+
+            <div class="account-field">
+                <label>City</label>
+                <input type="text" name="city"
+                       value="{{ $address->city }}" required>
+            </div>
+
+            <div class="account-field">
+                <label>State</label>
+                <input type="text" name="state"
+                       value="{{ $address->state }}" required>
+            </div>
+
+            <div class="account-field">
+                <label>Postal Code</label>
+                <input type="text" name="postal_code"
+                       value="{{ $address->postal_code }}" required>
+            </div>
+
+            <div class="account-field full">
+                <label>Full Address</label>
+                <textarea name="address" required>{{ $address->address }}</textarea>
+            </div>
+
+        </div>
+
+        <label style="display:block;margin:12px 0 18px;font-size:13px;">
+            <input type="checkbox" name="is_default" value="1"
+                   {{ $address->is_default ? 'checked' : '' }}>
+            Set as default delivery address
+        </label>
+
+        <button type="submit" class="account-btn">
+            UPDATE ADDRESS
+        </button>
+
+    </form>
+</details>
 
                 <form action="{{ route('addresses.destroy', $address->id) }}"
                       method="POST"
                       onsubmit="return confirm('Delete this address?')">
                     @csrf
+                    <input type="hidden" name="return_to" value="account">
                     @method('DELETE')
 
                     <button type="submit"
