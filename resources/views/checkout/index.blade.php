@@ -49,12 +49,20 @@
 }
 
 .checkout-field input,
-.checkout-field textarea {
+.checkout-field textarea,
+.checkout-field select {
     width: 100%;
     padding: 12px;
     border: 1px solid #ccc;
     font-size: 14px;
     font-family: inherit;
+    background: white;
+}
+
+.checkout-field input[readonly],
+.checkout-field textarea[readonly] {
+    background: #f5f5f5;
+    cursor: not-allowed;
 }
 
 .checkout-field textarea {
@@ -127,6 +135,21 @@
     font-weight: bold;
 }
 
+.saved-address-note {
+    color: #777;
+    font-size: 12px;
+    margin-top: 8px;
+}
+
+.add-address-link {
+    display: inline-block;
+    margin: 5px 0 18px;
+    color: #9b7945;
+    font-weight: bold;
+    text-decoration: none;
+    font-size: 13px;
+}
+
 @media(max-width: 750px) {
     .checkout-grid {
         grid-template-columns: 1fr;
@@ -155,7 +178,6 @@
     @if($errors->any())
         <div class="checkout-alert">
             <strong>Please correct the following:</strong>
-
             <ul style="margin:10px 0 0 20px;">
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
@@ -177,11 +199,74 @@
 
                     <h2>Delivery Information</h2>
 
+                    {{-- SAVED ADDRESS SELECTOR --}}
+
+                    @auth
+                        @if($addresses->isNotEmpty())
+
+                            @php
+                                $defaultAddress = $addresses->firstWhere('is_default', true);
+                                $selectedAddressId = old(
+                                    'address_id',
+                                    $defaultAddress?->id
+                                );
+                            @endphp
+
+                            <div class="checkout-field">
+                                <label>Select a Saved Address</label>
+
+                                <select name="address_id" id="saved_address">
+                                    <option value="">Enter a New Address</option>
+
+                                    @foreach($addresses as $address)
+                                        <option
+                                            value="{{ $address->id }}"
+                                            data-name="{{ $address->recipient_name }}"
+                                            data-phone="{{ $address->phone }}"
+                                            data-address="{{ $address->address }}"
+                                            data-city="{{ $address->city }}"
+                                            data-state="{{ $address->state }}"
+                                            data-postal="{{ $address->postal_code }}"
+                                            {{ (string) $selectedAddressId === (string) $address->id ? 'selected' : '' }}
+                                        >
+                                            {{ $address->label }}
+                                            - {{ $address->recipient_name }}
+                                            ({{ $address->city }})
+                                            {{ $address->is_default ? '- Default' : '' }}
+                                        </option>
+                                    @endforeach
+                                </select>
+
+                                <p class="saved-address-note">
+                                    Select a saved address or choose Enter a New Address.
+                                </p>
+                            </div>
+
+                            <a href="{{ route('profile.index') }}"
+                               class="add-address-link">
+                                + MANAGE SAVED ADDRESSES
+                            </a>
+
+                        @else
+
+                            <p style="font-size:13px;color:#777;margin-bottom:18px;">
+                                You haven't saved any delivery addresses yet.
+                            </p>
+
+                            <a href="{{ route('profile.index') }}"
+                               class="add-address-link">
+                                + ADD A DELIVERY ADDRESS TO MY ACCOUNT
+                            </a>
+
+                        @endif
+                    @endauth
+
                     <div class="checkout-field">
                         <label>Full Name *</label>
                         <input
                             type="text"
                             name="customer_name"
+                            id="customer_name"
                             value="{{ old('customer_name', auth()->user()?->name) }}"
                             required
                         >
@@ -202,7 +287,8 @@
                         <input
                             type="tel"
                             name="customer_phone"
-                            value="{{ old('customer_phone') }}"
+                            id="customer_phone"
+                            value="{{ old('customer_phone', auth()->user()?->phone) }}"
                             maxlength="20"
                             required
                         >
@@ -212,8 +298,9 @@
                         <label>Complete Delivery Address *</label>
                         <textarea
                             name="shipping_address"
+                            id="shipping_address"
                             required
-                        >{{ old('shipping_address') }}</textarea>
+                        >{{ old('shipping_address', auth()->user()?->address) }}</textarea>
                     </div>
 
                     <div class="checkout-row">
@@ -223,7 +310,8 @@
                             <input
                                 type="text"
                                 name="city"
-                                value="{{ old('city') }}"
+                                id="city"
+                                value="{{ old('city', auth()->user()?->city) }}"
                                 required
                             >
                         </div>
@@ -233,7 +321,8 @@
                             <input
                                 type="text"
                                 name="state"
-                                value="{{ old('state') }}"
+                                id="state"
+                                value="{{ old('state', auth()->user()?->state) }}"
                                 required
                             >
                         </div>
@@ -245,7 +334,8 @@
                         <input
                             type="text"
                             name="postal_code"
-                            value="{{ old('postal_code') }}"
+                            id="postal_code"
+                            value="{{ old('postal_code', auth()->user()?->postal_code) }}"
                             maxlength="20"
                             required
                         >
@@ -342,5 +432,69 @@
     </div>
 
 </div>
+
+{{-- SAVED ADDRESS AUTO-FILL --}}
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const selector = document.getElementById('saved_address');
+
+    if (!selector) {
+        return;
+    }
+
+    const fields = {
+        name: document.getElementById('customer_name'),
+        phone: document.getElementById('customer_phone'),
+        address: document.getElementById('shipping_address'),
+        city: document.getElementById('city'),
+        state: document.getElementById('state'),
+        postal: document.getElementById('postal_code')
+    };
+
+    function applySelectedAddress() {
+
+        const selectedOption = selector.options[selector.selectedIndex];
+
+        if (!selector.value) {
+
+            Object.values(fields).forEach(function (field) {
+                field.readOnly = false;
+            });
+
+            // Clear address details so a new address can be entered.
+            fields.name.value = '';
+            fields.phone.value = '';
+            fields.address.value = '';
+            fields.city.value = '';
+            fields.state.value = '';
+            fields.postal.value = '';
+
+            return;
+        }
+
+        fields.name.value = selectedOption.dataset.name;
+        fields.phone.value = selectedOption.dataset.phone;
+        fields.address.value = selectedOption.dataset.address;
+        fields.city.value = selectedOption.dataset.city;
+        fields.state.value = selectedOption.dataset.state;
+        fields.postal.value = selectedOption.dataset.postal;
+
+        // Saved address details are read-only during this checkout.
+        Object.values(fields).forEach(function (field) {
+            field.readOnly = true;
+        });
+    }
+
+    selector.addEventListener('change', applySelectedAddress);
+
+    // Apply the default or previously selected address on page load.
+    if (selector.value) {
+        applySelectedAddress();
+    }
+
+});
+</script>
 
 @endsection

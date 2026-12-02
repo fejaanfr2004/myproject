@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use App\Support\AdminNotificationService;
+
 class CheckoutController extends Controller
 {
     // Display checkout page
@@ -30,10 +31,16 @@ class CheckoutController extends Controller
             $total += $item['price'] * $item['quantity'];
         }
 
+        // Get saved addresses of the logged-in customer
+        $addresses = auth()->check()
+            ? auth()->user()->addresses()->latest()->get()
+            : collect();
+
         return view('checkout.index', compact(
             'cart',
             'cartCount',
-            'total'
+            'total',
+            'addresses'
         ));
     }
 
@@ -41,15 +48,47 @@ class CheckoutController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'customer_name' => ['required', 'string', 'max:255'],
+            'address_id' => ['nullable', 'integer'],
+
+            'customer_name' => ['required_without:address_id', 'nullable', 'string', 'max:255'],
             'customer_email' => ['required', 'email', 'max:255'],
-            'customer_phone' => ['required', 'string', 'max:20'],
-            'shipping_address' => ['required', 'string', 'max:2000'],
-            'city' => ['required', 'string', 'max:100'],
-            'state' => ['required', 'string', 'max:100'],
-            'postal_code' => ['required', 'string', 'max:20'],
+            'customer_phone' => ['required_without:address_id', 'nullable', 'string', 'max:20'],
+
+            'shipping_address' => ['required_without:address_id', 'nullable', 'string', 'max:2000'],
+            'city' => ['required_without:address_id', 'nullable', 'string', 'max:100'],
+            'state' => ['required_without:address_id', 'nullable', 'string', 'max:100'],
+            'postal_code' => ['required_without:address_id', 'nullable', 'string', 'max:20'],
+
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
+
+        // Resolve selected address securely
+        if (!empty($validated['address_id'])) {
+
+            if (!auth()->check()) {
+                throw ValidationException::withMessages([
+                    'address_id' => 'Please log in to use a saved address.',
+                ]);
+            }
+
+            $savedAddress = auth()->user()
+                ->addresses()
+                ->find($validated['address_id']);
+
+            if (!$savedAddress) {
+                throw ValidationException::withMessages([
+                    'address_id' => 'The selected delivery address is invalid.',
+                ]);
+            }
+
+            // Use details from the customer's own saved address
+            $validated['customer_name'] = $savedAddress->recipient_name;
+            $validated['customer_phone'] = $savedAddress->phone;
+            $validated['shipping_address'] = $savedAddress->address;
+            $validated['city'] = $savedAddress->city;
+            $validated['state'] = $savedAddress->state;
+            $validated['postal_code'] = $savedAddress->postal_code;
+        }
 
         $cart = session()->get('cart', []);
 
@@ -80,7 +119,8 @@ class CheckoutController extends Controller
 
                 if ($quantity < 1 || $quantity > $product->stock) {
                     throw ValidationException::withMessages([
-                        'cart' => 'Insufficient stock for ' . $product->name . '. Available stock: ' . $product->stock,
+                        'cart' => 'Insufficient stock for ' . $product->name .
+                            '. Available stock: ' . $product->stock,
                     ]);
                 }
 
@@ -134,38 +174,42 @@ class CheckoutController extends Controller
                     'line_total' => $item['line_total'],
                 ]);
 
-               $item['product']->decrement('stock', $item['quantity']);
+                $item['product']->decrement('stock', $item['quantity']);
 
-// Refresh product stock after purchase
-$item['product']->refresh();
+                // Refresh product stock after purchase
+                $item['product']->refresh();
 
-// Notify Super Admin when stock reaches 5 or fewer units
-if ($item['product']->stock <= 5 && $item['product']->stock + $item['quantity'] > 5) {
-    AdminNotificationService::send(
-        'Low Stock Alert',
-        'Product "' . $item['product']->name . '" has only ' . $item['product']->stock . ' units remaining after a customer purchase.',
-        'low_stock',
-        route('admin.products.index')
-    );
-}
+                // Notify Super Admin when stock reaches 5 or fewer units
+                if (
+                    $item['product']->stock <= 5 &&
+                    $item['product']->stock + $item['quantity'] > 5
+                ) {
+                    AdminNotificationService::send(
+                        'Low Stock Alert',
+                        'Product "' . $item['product']->name .
+                            '" has only ' . $item['product']->stock .
+                            ' units remaining after a customer purchase.',
+                        'low_stock',
+                        route('admin.products.index')
+                    );
+                }
             }
 
             return $order;
         });
 
-        // Clear cart only after the order is successfully saved
-        // Send notification to Super Admin after successful order placement
-AdminNotificationService::send(
-    'New Order Received',
-    'A new order ' . $order->order_number .
-    ' has been placed by ' . $order->customer_name .
-    '. Total amount: ₹' . number_format($order->total, 2),
-    'order',
-    route('admin.orders.show', $order->id)
-);
+        // Notify Super Admin after successful order placement
+        AdminNotificationService::send(
+            'New Order Received',
+            'A new order ' . $order->order_number .
+                ' has been placed by ' . $order->customer_name .
+                '. Total amount: ₹' . number_format($order->total, 2),
+            'order',
+            route('admin.orders.show', $order->id)
+        );
 
-// Clear cart only after the order is successfully saved
-session()->forget('cart');
+        // Clear cart only after successful order creation
+        session()->forget('cart');
 
         return view('checkout.success', compact('order'));
     }
