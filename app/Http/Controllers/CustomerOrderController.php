@@ -21,8 +21,8 @@ class CustomerOrderController extends Controller
     public function show($id)
     {
         $order = Order::where('user_id', auth()->id())
-            ->with('items')
-            ->findOrFail($id);
+    ->with(['items', 'trackingEvents'])
+    ->findOrFail($id);
 
         return view('orders.show', compact('order'));
     }

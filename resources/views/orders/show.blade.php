@@ -190,6 +190,110 @@
             height: 70px;
         }
     }
+/* ORDER TRACKING TIMELINE */
+.tracking-card {
+    background: #fff;
+    border: 1px solid #e5e5e5;
+    border-radius: 6px;
+    padding: 25px;
+    margin-bottom: 22px;
+}
+
+.tracking-card h2 {
+    color: #171717;
+    font-size: 19px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 12px;
+}
+
+.tracking-delivery-date {
+    background: #faf7f0;
+    border: 1px solid #eadfc9;
+    padding: 15px;
+    border-radius: 6px;
+    margin-bottom: 25px;
+    color: #171717;
+}
+
+.tracking-timeline {
+    margin-top: 15px;
+}
+
+.tracking-step {
+    display: flex;
+    gap: 15px;
+    min-height: 85px;
+}
+
+.tracking-indicator {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 22px;
+    flex-shrink: 0;
+}
+
+.tracking-dot {
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    border: 2px solid #ccc;
+    background: #fff;
+    z-index: 1;
+}
+
+.tracking-step.completed .tracking-dot {
+    background: #b08b4a;
+    border-color: #b08b4a;
+}
+
+.tracking-line {
+    width: 2px;
+    flex: 1;
+    background: #ddd;
+}
+
+.tracking-step.completed .tracking-line {
+    background: #b08b4a;
+}
+
+.tracking-step-content {
+    padding-bottom: 22px;
+}
+
+.tracking-step-content strong {
+    color: #171717;
+    display: block;
+    margin-bottom: 6px;
+}
+
+.tracking-step-content p {
+    color: #777;
+    font-size: 13px;
+    margin-bottom: 5px;
+}
+
+.tracking-step-content small {
+    color: #999;
+    font-size: 12px;
+}
+
+.tracking-cancelled {
+    padding: 16px;
+    background: #fff0f0;
+    border: 1px solid #efcccc;
+    border-radius: 6px;
+    color: #a52a2a;
+    margin-bottom: 20px;
+}
+
+@media(max-width:600px) {
+    .tracking-card {
+        padding: 17px;
+    }
+}
+
 </style>
 @endpush
 
@@ -207,6 +311,119 @@
             Order #{{ $order->order_number }}
         </p>
     </div>
+
+{{-- ORDER TRACKING --}}
+<div class="tracking-card">
+
+    <h2>Track Your Order</h2>
+
+    @if($order->estimated_delivery_at && $order->status !== 'cancelled')
+
+        <div class="tracking-delivery-date">
+            <strong>Expected Delivery</strong>
+            <div style="font-size:20px; font-weight:bold; margin-top:7px;">
+                {{ $order->estimated_delivery_at->format('d M Y') }}
+            </div>
+        </div>
+
+    @endif
+
+    @if($order->status === 'cancelled')
+
+        <div class="tracking-cancelled">
+            <strong>Order Cancelled</strong>
+            <p style="margin-top:7px;">
+                This order has been cancelled.
+            </p>
+        </div>
+
+        @foreach($order->trackingEvents->sortBy('created_at') as $event)
+            <div style="padding:12px 0; border-bottom:1px solid #eee;">
+                <strong>{{ ucfirst($event->status) }}</strong>
+                <p style="color:#777; margin-top:5px;">
+                    {{ $event->description }}
+                </p>
+                <small style="color:#999;">
+                    {{ $event->created_at->format('d M Y, h:i A') }}
+                </small>
+            </div>
+        @endforeach
+
+    @else
+
+        @php
+            $trackingSteps = [
+                'pending' => 'Order Placed',
+                'processing' => 'Processing',
+                'shipped' => 'Shipped',
+                'delivered' => 'Delivered',
+            ];
+
+            $statusOrder = array_keys($trackingSteps);
+            $currentPosition = array_search($order->status, $statusOrder);
+
+            $eventsByStatus = $order->trackingEvents
+                ->sortBy('created_at')
+                ->groupBy('status');
+        @endphp
+
+        <div class="tracking-timeline">
+
+            @foreach($trackingSteps as $status => $label)
+
+                @php
+                    $stepPosition = array_search($status, $statusOrder);
+                    $isCompleted = $currentPosition !== false
+                        && $stepPosition <= $currentPosition;
+
+                    $event = $eventsByStatus->get($status)?->last();
+                @endphp
+
+                <div class="tracking-step {{ $isCompleted ? 'completed' : '' }}">
+
+                    <div class="tracking-indicator">
+
+                        <div class="tracking-dot"></div>
+
+                        @if(!$loop->last)
+                            <div class="tracking-line"></div>
+                        @endif
+
+                    </div>
+
+                    <div class="tracking-step-content">
+
+                        <strong>{{ $label }}</strong>
+
+                        @if($event)
+                            <p>{{ $event->description }}</p>
+
+                            <small>
+                                {{ $event->created_at->format('d M Y, h:i A') }}
+                            </small>
+
+                        @elseif($status === 'pending')
+                            <p>Your order has been placed successfully.</p>
+
+                            <small>
+                                {{ $order->created_at->format('d M Y, h:i A') }}
+                            </small>
+
+                        @else
+                            <p>Waiting for this step.</p>
+                        @endif
+
+                    </div>
+
+                </div>
+
+            @endforeach
+
+        </div>
+
+    @endif
+
+</div>
 
     {{-- ORDER SUMMARY --}}
     <div class="details-card">

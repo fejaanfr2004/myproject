@@ -161,7 +161,12 @@ class CheckoutController extends Controller
                 'status' => 'pending',
                 'notes' => $validated['notes'] ?? null,
             ]);
-
+// Create the first order tracking event
+$order->trackingEvents()->create([
+    'status' => 'pending',
+    'description' => 'Your order has been placed successfully.',
+    'location' => null,
+]);
             foreach ($orderItems as $item) {
 
                 OrderItem::create([

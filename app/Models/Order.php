@@ -24,6 +24,7 @@ class Order extends Model
         'payment_method',
         'payment_status',
         'status',
+        'estimated_delivery_at',
         'notes',
     ];
 
@@ -33,6 +34,7 @@ class Order extends Model
             'subtotal' => 'decimal:2',
             'shipping_cost' => 'decimal:2',
             'total' => 'decimal:2',
+            'estimated_delivery_at' => 'date',
         ];
     }
 
@@ -44,5 +46,10 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function trackingEvents(): HasMany
+    {
+        return $this->hasMany(OrderTrackingEvent::class);
     }
 }

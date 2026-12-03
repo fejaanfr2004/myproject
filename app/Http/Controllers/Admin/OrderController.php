@@ -38,51 +38,85 @@ class OrderController extends Controller
     // Display one order
     public function show(Order $order)
     {
-        $order->load('items', 'user');
+        $order->load('items', 'user', 'trackingEvents');
 
         return view('admin.orders.show', compact('order'));
     }
 
-    // Update order status
+    // Update order status and tracking
     public function updateStatus(Request $request, Order $order)
     {
         $validated = $request->validate([
             'status' => [
                 'required',
-                'in:pending,processing,shipped,delivered,cancelled'
+                'in:pending,processing,shipped,delivered,cancelled',
+            ],
+
+            'estimated_delivery_at' => [
+                'sometimes',
+                'nullable',
+                'date',
+                'after_or_equal:today',
             ],
         ]);
 
         $oldStatus = $order->status;
         $newStatus = $validated['status'];
 
-        $order->update([
+        // Update order information
+        $updates = [
             'status' => $newStatus,
-        ]);
+        ];
 
-        // Record activity only when the status actually changes
+        // Update estimated delivery date if provided
+        if (array_key_exists('estimated_delivery_at', $validated)) {
+            $updates['estimated_delivery_at'] =
+                $validated['estimated_delivery_at'];
+        }
+
+        $order->update($updates);
+
+        // Record tracking only when status actually changes
         if ($oldStatus !== $newStatus) {
 
-    ActivityLogger::log(
-        'Order Status Updated',
-        "Order {$order->order_number} status changed from {$oldStatus} to {$newStatus}",
-        $order
-    );
+            $description = match ($newStatus) {
+                'pending' => 'Your order is awaiting processing.',
+                'processing' => 'Your order is being prepared.',
+                'shipped' => 'Your order has been shipped.',
+                'delivered' => 'Your order has been delivered successfully.',
+                'cancelled' => 'Your order has been cancelled.',
+                default => 'Your order status has been updated.',
+            };
 
-    // Notify customer about order status change
-    if ($order->user) {
-        $order->user->notify(
-            new AdminAlertNotification(
+            // Save tracking history
+            $order->trackingEvents()->create([
+                'status' => $newStatus,
+                'description' => $description,
+                'location' => null,
+            ]);
+
+            // Record admin activity
+            ActivityLogger::log(
                 'Order Status Updated',
-                'Your order ' . $order->order_number .
-                ' status has been changed from ' . ucfirst($oldStatus) .
-                ' to ' . ucfirst($newStatus) . '.',
-                'order_status',
-                url('null')
-            )
-        );
-    }
-}
+                "Order {$order->order_number} status changed from {$oldStatus} to {$newStatus}",
+                $order
+            );
+
+            // Notify customer about status change
+            if ($order->user) {
+                $order->user->notify(
+                    new AdminAlertNotification(
+                        'Order Status Updated',
+                        'Your order ' . $order->order_number .
+                        ' status has been changed from ' .
+                        ucfirst($oldStatus) . ' to ' .
+                        ucfirst($newStatus) . '.',
+                        'order_status',
+                        route('customer.orders.show', $order->id)
+                    )
+                );
+            }
+        }
 
         return redirect()
             ->route('admin.orders.show', $order)

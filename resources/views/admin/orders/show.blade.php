@@ -309,10 +309,64 @@
         <div class="order-card">
             <h2>Order Status</h2>
 
-            <div class="order-info">
-                <span>Current Status</span>
-                <strong>{{ ucfirst($order->status) }}</strong>
-            </div>
+            
+<div class="order-card">
+    <h2>Order Status & Delivery</h2>
+
+    <div class="order-info">
+        <span>Current Status</span>
+        <strong>{{ ucfirst($order->status) }}</strong>
+    </div>
+
+    <div class="order-info">
+        <span>Estimated Delivery</span>
+        <strong>
+            {{ $order->estimated_delivery_at
+                ? $order->estimated_delivery_at->format('d M Y')
+                : 'Not scheduled' }}
+        </strong>
+    </div>
+
+    @can('manage-orders')
+        <form
+            action="{{ route('admin.orders.updateStatus', $order) }}"
+            method="POST"
+            class="order-status-form"
+        >
+            @csrf
+            @method('PATCH')
+
+            <label for="status">Update Order Status</label>
+
+            <select name="status" id="status" required>
+                @foreach(['pending', 'processing', 'shipped', 'delivered', 'cancelled'] as $status)
+                    <option value="{{ $status }}"
+                        @selected($order->status === $status)>
+                        {{ ucfirst($status) }}
+                    </option>
+                @endforeach
+            </select>
+
+            <label for="estimated_delivery_at">
+                Estimated Delivery Date
+            </label>
+
+            <input
+                type="date"
+                name="estimated_delivery_at"
+                id="estimated_delivery_at"
+                value="{{ old('estimated_delivery_at', $order->estimated_delivery_at?->format('Y-m-d')) }}"
+                min="{{ now()->toDateString() }}"
+                style="width:100%; padding:12px; background:#222; color:white; border:1px solid #444; border-radius:6px; margin:10px 0 15px;"
+            >
+
+            <button type="submit" class="order-update-btn">
+                UPDATE ORDER
+            </button>
+        </form>
+    @endcan
+</div>
+
 
             @can('manage-orders')
                 <form
@@ -342,6 +396,47 @@
         </div>
 
     </div>
+
+{{-- ORDER TRACKING HISTORY --}}
+<div class="order-card">
+    <h2>Order Tracking History</h2>
+
+    @forelse($order->trackingEvents->sortBy('created_at') as $event)
+
+        <div style="display:flex; gap:15px; padding:15px 0; border-bottom:1px solid #303030;">
+
+            <div style="width:12px; height:12px; min-width:12px; background:#c49a54; border-radius:50%; margin-top:5px;"></div>
+
+            <div>
+                <strong style="color:#eee;">
+                    {{ ucfirst($event->status) }}
+                </strong>
+
+                <p style="color:#aaa; margin:7px 0;">
+                    {{ $event->description }}
+                </p>
+
+                @if($event->location)
+                    <p style="color:#999; font-size:12px;">
+                        Location: {{ $event->location }}
+                    </p>
+                @endif
+
+                <small style="color:#777;">
+                    {{ $event->created_at->format('d M Y, h:i A') }}
+                </small>
+            </div>
+
+        </div>
+
+    @empty
+
+        <p style="color:#999;">
+            No tracking history available yet.
+        </p>
+
+    @endforelse
+</div>
 
     @if($order->notes)
         <div class="order-card">
