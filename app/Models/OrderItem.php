@@ -1,10 +1,10 @@
 <?php
 
 namespace App\Models;
-
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-
+use App\Models\ReturnRequest;
 class OrderItem extends Model
 {
     protected $fillable = [
@@ -34,4 +34,8 @@ class OrderItem extends Model
     {
         return $this->belongsTo(Product::class);
     }
+    public function returnRequests(): HasMany
+{
+    return $this->hasMany(ReturnRequest::class);
+}
 }

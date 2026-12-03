@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-
+use App\Models\ReturnRequest;
 class Order extends Model
 {
     protected $fillable = [
@@ -24,6 +24,7 @@ class Order extends Model
         'payment_method',
         'payment_status',
         'status',
+        'estimated_delivery_at',
         'notes',
     ];
 
@@ -33,6 +34,7 @@ class Order extends Model
             'subtotal' => 'decimal:2',
             'shipping_cost' => 'decimal:2',
             'total' => 'decimal:2',
+            'estimated_delivery_at' => 'date',
         ];
     }
 
@@ -45,4 +47,13 @@ class Order extends Model
     {
         return $this->hasMany(OrderItem::class);
     }
+
+    public function trackingEvents(): HasMany
+    {
+        return $this->hasMany(OrderTrackingEvent::class);
+    }
+    public function returnRequests(): HasMany
+{
+    return $this->hasMany(ReturnRequest::class);
+}
 }
