@@ -158,8 +158,12 @@ class CheckoutController extends Controller
                 'total' => $subtotal,
                 'payment_method' => 'cod',
                 'payment_status' => 'pending',
-                'status' => 'pending',
-                'notes' => $validated['notes'] ?? null,
+'status' => 'pending',
+
+// Automatically estimate delivery after 7 calendar days
+'estimated_delivery_at' => now()->addDays(7)->toDateString(),
+
+'notes' => $validated['notes'] ?? null,
             ]);
 // Create the first order tracking event
 $order->trackingEvents()->create([

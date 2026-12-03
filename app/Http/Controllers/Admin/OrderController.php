@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\Product;
 use App\Support\ActivityLogger;
 use App\Notifications\AdminAlertNotification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class OrderController extends Controller
 {
@@ -60,66 +62,125 @@ class OrderController extends Controller
             ],
         ]);
 
-        $oldStatus = $order->status;
         $newStatus = $validated['status'];
 
-        // Update order information
-        $updates = [
-            'status' => $newStatus,
-        ];
+        // Update order safely inside a database transaction
+        $result = DB::transaction(function () use ($order, $newStatus, $validated) {
 
-        // Update estimated delivery date if provided
-        if (array_key_exists('estimated_delivery_at', $validated)) {
-            $updates['estimated_delivery_at'] =
-                $validated['estimated_delivery_at'];
-        }
+            $lockedOrder = Order::where('id', $order->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $order->update($updates);
+            $oldStatus = $lockedOrder->status;
 
-        // Record tracking only when status actually changes
-        if ($oldStatus !== $newStatus) {
+            // Prevent reopening a cancelled order
+            if ($oldStatus === 'cancelled' && $newStatus !== 'cancelled') {
+                return [
+                    'blocked' => true,
+                    'order' => $lockedOrder,
+                ];
+            }
 
-            $description = match ($newStatus) {
-                'pending' => 'Your order is awaiting processing.',
-                'processing' => 'Your order is being prepared.',
-                'shipped' => 'Your order has been shipped.',
-                'delivered' => 'Your order has been delivered successfully.',
-                'cancelled' => 'Your order has been cancelled.',
-                default => 'Your order status has been updated.',
-            };
+            // Restore product stock when admin cancels an order
+            // This runs only when changing into cancelled status
+            if ($oldStatus !== 'cancelled' && $newStatus === 'cancelled') {
 
-            // Save tracking history
-            $order->trackingEvents()->create([
+                $lockedOrder->load('items');
+
+                foreach ($lockedOrder->items as $item) {
+
+                    if (!$item->product_id) {
+                        continue;
+                    }
+
+                    $product = Product::where('id', $item->product_id)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($product) {
+                        $product->increment('stock', $item->quantity);
+                    }
+                }
+            }
+
+            // Update order information
+            $updates = [
                 'status' => $newStatus,
-                'description' => $description,
-                'location' => null,
-            ]);
+            ];
 
-            // Record admin activity
-            ActivityLogger::log(
-                'Order Status Updated',
-                "Order {$order->order_number} status changed from {$oldStatus} to {$newStatus}",
-                $order
-            );
+            if (array_key_exists('estimated_delivery_at', $validated)) {
+                $updates['estimated_delivery_at'] =
+                    $validated['estimated_delivery_at'];
+            }
 
-            // Notify customer about status change
-            if ($order->user) {
-                $order->user->notify(
-                    new AdminAlertNotification(
-                        'Order Status Updated',
-                        'Your order ' . $order->order_number .
-                        ' status has been changed from ' .
-                        ucfirst($oldStatus) . ' to ' .
-                        ucfirst($newStatus) . '.',
-                        'order_status',
-                        route('customer.orders.show', $order->id)
-                    )
+            $lockedOrder->update($updates);
+
+            // Record tracking only when status actually changes
+            if ($oldStatus !== $newStatus) {
+
+                $description = match ($newStatus) {
+                    'pending' => 'Your order is awaiting processing.',
+                    'processing' => 'Your order is being prepared.',
+                    'shipped' => 'Your order has been shipped.',
+                    'delivered' => 'Your order has been delivered successfully.',
+                    'cancelled' => 'Your order has been cancelled by the admin. Product stock was restored where available.',
+                    default => 'Your order status has been updated.',
+                };
+
+                // Save tracking history
+                $lockedOrder->trackingEvents()->create([
+                    'status' => $newStatus,
+                    'description' => $description,
+                    'location' => null,
+                ]);
+
+                // Record admin activity
+                ActivityLogger::log(
+                    'Order Status Updated',
+                    "Order {$lockedOrder->order_number} status changed from {$oldStatus} to {$newStatus}",
+                    $lockedOrder
                 );
             }
+
+            return [
+                'blocked' => false,
+                'order' => $lockedOrder,
+                'changed' => $oldStatus !== $newStatus,
+                'old_status' => $oldStatus,
+            ];
+        });
+
+        // Do not allow cancelled orders to be reopened
+        if ($result['blocked']) {
+            return redirect()
+                ->route('admin.orders.show', $order)
+                ->with('error', 'A cancelled order cannot be reopened.');
         }
 
+        $updatedOrder = $result['order'];
+
+        // Notify customer about status change
+        if ($result['changed'] && $updatedOrder->user) {
+
+            $updatedOrder->user->notify(
+                new AdminAlertNotification(
+                    'Order Status Updated',
+                    'Your order ' . $updatedOrder->order_number .
+                    ' status has been changed from ' .
+                    ucfirst($result['old_status']) . ' to ' .
+                    ucfirst($newStatus) . '.',
+                    'order_status',
+                    route('customer.orders.show', $updatedOrder->id)
+                )
+            );
+        }
+
+        $message = $result['changed'] && $newStatus === 'cancelled'
+            ? 'Order cancelled successfully. Product stock has been restored.'
+            : 'Order status updated successfully.';
+
         return redirect()
-            ->route('admin.orders.show', $order)
-            ->with('success', 'Order status updated successfully.');
+            ->route('admin.orders.show', $updatedOrder)
+            ->with('success', $message);
     }
 }

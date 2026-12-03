@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-
+use App\Models\ReturnRequest;
 class Order extends Model
 {
     protected $fillable = [
@@ -52,4 +52,8 @@ class Order extends Model
     {
         return $this->hasMany(OrderTrackingEvent::class);
     }
+    public function returnRequests(): HasMany
+{
+    return $this->hasMany(ReturnRequest::class);
+}
 }

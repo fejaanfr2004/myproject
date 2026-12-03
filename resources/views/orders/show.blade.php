@@ -304,7 +304,18 @@
     <a href="{{ route('customer.orders.index') }}" class="back-link">
         ← BACK TO MY ORDERS
     </a>
+{{-- SUCCESS AND ERROR MESSAGES --}}
+@if(session('success'))
+    <div style="background:#e8f5e9; color:#256029; padding:15px; border-radius:6px; margin-bottom:20px;">
+        {{ session('success') }}
+    </div>
+@endif
 
+@if(session('error'))
+    <div style="background:#fff0f0; color:#a52a2a; padding:15px; border-radius:6px; margin-bottom:20px;">
+        {{ session('error') }}
+    </div>
+@endif
     <div class="page-heading">
         <h1>Order Details</h1>
         <p style="color:#777;">
@@ -423,8 +434,103 @@
 
     @endif
 
+
 </div>
 
+{{-- REQUEST RETURN --}}
+@if($order->status === 'delivered')
+
+    @php
+        $deliveryEvent = $order->trackingEvents
+            ->where('status', 'delivered')
+            ->sortByDesc('created_at')
+            ->first();
+
+        $deliveryDate = $deliveryEvent?->created_at;
+
+        $returnWindowOpen = $deliveryDate
+            && now()->lessThanOrEqualTo($deliveryDate->copy()->addDays(7));
+
+        $hasReturnableItems = $order->items->contains(function ($item) {
+            $alreadyRequested = $item->returnRequests
+                ->whereIn('status', ['pending', 'approved', 'completed'])
+                ->sum('quantity');
+
+            return $item->quantity > $alreadyRequested;
+        });
+    @endphp
+
+    <div class="details-card" style="border:1px solid #eadfc9;">
+
+        <h2 style="color:#9b793e;">Return & Refund</h2>
+
+        @if($returnWindowOpen && $hasReturnableItems)
+
+            <p style="color:#777; margin-bottom:18px;">
+                You can request a return within 7 days of receiving your order.
+                Select the eligible product and quantity to submit your request.
+            </p>
+
+            <a href="{{ route('customer.returns.create', $order->id) }}"
+                style="display:inline-block; background:#171717; color:#d4af72; padding:12px 25px; border-radius:4px; text-decoration:none; font-weight:bold;">
+                REQUEST RETURN
+            </a>
+
+        @elseif(!$returnWindowOpen)
+
+            <p style="color:#a52a2a;">
+                The 7-day return window for this order has expired.
+            </p>
+
+        @else
+
+            <p style="color:#777;">
+                All items in this order have already been included in return requests.
+            </p>
+
+        @endif
+
+        <a href="{{ route('customer.returns.index') }}"
+            style="display:inline-block; margin-left:15px; color:#9b793e; font-weight:bold; text-decoration:none;">
+            MY RETURN REQUESTS
+        </a>
+
+    </div>
+
+@endif
+
+{{-- CANCEL ORDER --}}
+
+@if(in_array($order->status, ['pending', 'processing']))
+
+    <div class="details-card" style="border:1px solid #efcccc;">
+
+        <h2 style="color:#a52a2a;">Cancel Order</h2>
+
+        <p style="color:#777; margin-bottom:18px;">
+            If you no longer want this order, you can cancel it here.
+            This action cannot be undone.
+        </p>
+
+        <form
+            action="{{ route('customer.orders.cancel', $order->id) }}"
+            method="POST"
+            onsubmit="return confirm('Are you sure you want to cancel this order?');"
+        >
+            @csrf
+
+            <button
+                type="submit"
+                style="background:#a52a2a; color:#fff; border:none; padding:12px 25px; border-radius:4px; font-weight:bold; cursor:pointer;"
+            >
+                CANCEL ORDER
+            </button>
+
+        </form>
+
+    </div>
+
+@endif
     {{-- ORDER SUMMARY --}}
     <div class="details-card">
 

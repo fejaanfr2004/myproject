@@ -109,12 +109,26 @@ Route::middleware('auth')->group(function () {
 
 // CUSTOMER MY ORDERS
 Route::middleware('auth')->group(function () {
+
     Route::get('/my-orders', [\App\Http\Controllers\CustomerOrderController::class, 'index'])
         ->name('customer.orders.index');
 
+    Route::post('/my-orders/{id}/cancel', [\App\Http\Controllers\CustomerOrderController::class, 'cancel'])
+        ->name('customer.orders.cancel');
+
     Route::get('/my-orders/{id}', [\App\Http\Controllers\CustomerOrderController::class, 'show'])
         ->name('customer.orders.show');
+
 });
+// CUSTOMER RETURNS
+Route::get('/my-returns', [\App\Http\Controllers\CustomerReturnController::class, 'index'])
+    ->name('customer.returns.index');
+
+Route::get('/my-orders/{orderId}/return', [\App\Http\Controllers\CustomerReturnController::class, 'create'])
+    ->name('customer.returns.create');
+
+Route::post('/my-orders/{orderId}/return', [\App\Http\Controllers\CustomerReturnController::class, 'store'])
+    ->name('customer.returns.store');
 
 // CUSTOMER PROFILE
 Route::middleware('auth')->group(function () {
@@ -213,6 +227,19 @@ Route::post('/notifications/read-all', [NotificationController::class, 'markAllA
                 ->name('admin.reports.export.pdf');
 
         });
+        // ADMIN RETURN MANAGEMENT
+Route::middleware('can:manage-orders')->prefix('admin')->name('admin.')->group(function () {
+
+    Route::get('/returns', [\App\Http\Controllers\Admin\ReturnRequestController::class, 'index'])
+        ->name('returns.index');
+
+    Route::get('/returns/{id}', [\App\Http\Controllers\Admin\ReturnRequestController::class, 'show'])
+        ->name('returns.show');
+
+    Route::put('/returns/{id}', [\App\Http\Controllers\Admin\ReturnRequestController::class, 'update'])
+        ->name('returns.update');
+
+});
 
 
         // ========================================

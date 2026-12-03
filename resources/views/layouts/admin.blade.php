@@ -294,7 +294,14 @@
             <span class="nav-icon">▣</span> Orders
         </a>
     @endcan
-
+    {{-- RETURN MANAGEMENT --}}
+    @can('manage-orders')
+        <a href="{{ route('admin.returns.index') }}"
+           class="nav-link"
+           data-admin-link>
+            <span class="nav-icon">↩</span> Return Management
+        </a>
+    @endcan
     {{-- REPORTS MANAGEMENT --}}
     @can('view-orders')
         <a href="{{ route('admin.reports.index') }}"
